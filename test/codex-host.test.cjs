@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const {
   CodexGateway, summaryOfThread, normalizeDailyUsageBuckets, workspacesFromThreads,
   workspaceItemsFromSources,
@@ -248,6 +251,83 @@ test('CodexGateway: project/list projects win over cwd groups, and workspaceId s
     args: { request: { workspaceId: 'codex-project-p-kbe' } },
   });
   assert.equal(started.cwd, 'D:\\docker_imags\\kbe-rust');
+});
+
+test('Codex session projections: exposes token usage, context pressure and stats for the mobile usage ring', async () => {
+  const gateway = gatewayWith(async (method, params) => {
+    if (method === 'thread/list') {
+      return { data: [{ id: 't-usage', cwd: 'C:\\work', model: 'gpt-a', updatedAt: 10, status: { type: 'idle' } }], nextCursor: null };
+    }
+    if (method === 'thread/read' && params.includeTurns) {
+      return {
+        thread: {
+          id: 't-usage', updatedAt: 10, status: { type: 'idle' },
+          turns: [{ id: 'turn-1', durationMs: 1500, items: [{ type: 'userMessage' }, { type: 'agentMessage' }] }],
+        },
+      };
+    }
+    return {};
+  });
+  assert.equal(gateway.recordTokenUsage('t-usage', {
+    total: {
+      inputTokens: 17_128, cachedInputTokens: 1_000, cacheWriteInputTokens: 28,
+      outputTokens: 13, reasoningOutputTokens: 0, totalTokens: 17_141,
+    },
+    last: {
+      inputTokens: 2_000, cachedInputTokens: 0, cacheWriteInputTokens: 0,
+      outputTokens: 0, reasoningOutputTokens: 0, totalTokens: 2_000,
+    },
+    modelContextWindow: 258_400,
+  }), true);
+  const result = await gateway.invoke({
+    namespace: 'session', method: 'projections', args: { request: { sessionId: 't-usage' } },
+  });
+  assert.deepEqual(result.values.tokenUsage, {
+    uncachedInputTokens: 16_100, cacheReadTokens: 1_000, cacheWriteTokens: 28, outputTokens: 13,
+  });
+  assert.deepEqual(result.values.contextPressure, { pressureTokens: 2_000, contextWindow: 258_400 });
+  assert.equal(result.values.sessionStats.turns, 1);
+  assert.equal(result.values.sessionStats.steps, 1);
+  assert.equal(result.values.sessionStats.llmMs, 1500);
+  assert.equal(result.values.sessionStats.decodeTokens, 13);
+  assert.equal(result.values.modelSelection.lastUsed.model, 'gpt-a');
+});
+
+test('Codex session projections: recovers token usage from a Codex rollout tail after restart', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aihub-codex-rollout-'));
+  const file = path.join(dir, 'rollout.jsonl');
+  try {
+    fs.writeFileSync(file, [
+      JSON.stringify({ type: 'event_msg', payload: { type: 'task_started' } }),
+      JSON.stringify({ type: 'event_msg', payload: {
+        type: 'token_count',
+        info: {
+          total_token_usage: { input_tokens: 100, cached_input_tokens: 10, cache_write_input_tokens: 0, output_tokens: 5, total_tokens: 105 },
+          last_token_usage: { input_tokens: 40, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: 5, total_tokens: 45 },
+          model_context_window: 1_000,
+        },
+      } }),
+    ].join('\n') + '\n');
+    const gateway = gatewayWith(async (method) => {
+      if (method === 'thread/read') {
+        return { thread: { id: 't-persisted', updatedAt: 10, status: { type: 'idle' }, turns: [] } };
+      }
+      return {};
+    });
+    gateway.threadCache.set('t-persisted', {
+      id: 't-persisted', cwd: 'C:\\work', path: file, updatedAt: 10, status: { type: 'idle' },
+    });
+    const result = await gateway.invoke({
+      namespace: 'session', method: 'projections', args: { request: { sessionId: 't-persisted' } },
+    });
+    assert.deepEqual(result.values.tokenUsage, {
+      uncachedInputTokens: 90, cacheReadTokens: 10, cacheWriteTokens: 0, outputTokens: 5,
+    });
+    assert.deepEqual(result.values.contextPressure, { pressureTokens: 45, contextWindow: 1_000 });
+    assert.equal(result.values.sessionStats.turns, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('CodexGateway usage: reads quota windows and token summary without forwarding account ids', async () => {

@@ -93,6 +93,9 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
   `clientMessageId` 不重复发送。中断当前 turn、改名、分叉的网关方法已实现，但还没有做真实手机端到端验证。
 - 会话 SSE 流：复用原协议的加密帧；Codex 已保存的用户/最终助手消息通过 live-tail 轮询补齐
   （不是模型 token 级实时流）。
+- 会话内用量统计：读取 Codex 的 `thread/tokenUsage/updated`，映射成移动端原有的
+  `tokenUsage` / `sessionStats` / `contextPressure` 投影，聊天里可显示 token 用量和上下文占用圆环；
+  桥接重启后从该线程 rollout 尾部的 `token_count` 事件恢复最近一次统计。
 - Codex 用量查询：MCP 工具 `codex_mobile_usage` 通过 app-server 的
   `account/rateLimits/read` 和 `account/usage/read` 读取当前账号的额度窗口、重置时间、
   累计 token 和最近每日 token。
@@ -108,6 +111,10 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
   sidecar 和 Cloudflare 的健康检查可达 Codex 桥接，但完整的手机端远程对话与离线推送还没有做全链路验收。
 - 控制台里与 DSH 宿主强绑定的功能（例如自动更新插件、DSH 专属网络服务）仍会显示，但不代表
   Codex 桥接都实现了；不要把其中的自动更新当成 Codex 插件更新入口。
+- **Codex 单写者锁**：Codex 的同一线程同一时刻只允许一个应用写入，这是 Codex 自身限制。
+  Codex 桥接在手机侧一轮结束后会重启自己的 app-server 释放写锁，让桌面端重新打开并继续；
+  但桌面端当前打开着某条会话时，手机侧再向同一线程发送仍会被 Codex 拒绝（返回 409 busy），
+  此时请关闭桌面端会话，或在手机/桌面端另建聊天分支。无法让两个独立应用同时写同一条线程。
 - **审批转发**：Codex 发来的命令/文件/权限请求当前会被 bridge 明确拒绝（decline），不会出现在手机上。
   需要让手机审批的回合会失败；请在电脑上处理审批，或等后续接入。
 - 图片/附件上传、图片生成、语音、工作区目录管理、Git/终端/定时任务等 DSH 专属功能。

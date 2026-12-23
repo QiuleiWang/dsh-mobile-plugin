@@ -129,6 +129,7 @@ codex plugin add dsh-mobile-codex@ai-hub-codex
 在 Codex 对话里问「查一下我的 Codex 用量」时可调用 `codex_mobile_usage` 读取当前账号的额度窗口与 token 用量；
 AI-HUB 手机端的用量页在 Codex 桥接下也会展示 Codex 账号的累计 token、每日 token、范围合计和热力图。
 Codex 只返回账号级每日总量，所以会话、模型和分项卡片是汇总占位，不代表真实拆分；额度窗口仍在 Codex 对话里查看。
+聊天里的上下文占用圆环与 token 用量统计也会映射自 Codex 的线程用量事件。
 Codex 桥接默认用 51890，和原 DSH 插件的 51887 分开，可同时运行。当前是 Beta：审批转发、图片和
 DSH 专属工具尚未接通；完整控制台中的网络与 DSH 专属功能尚未全部在 Codex 上验收，详见
 [Codex 桌面端插件说明](docs/codex-desktop-plugin.md)。
