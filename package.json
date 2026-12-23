@@ -16,6 +16,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./host/codex-read-model": "./lib/host/codex-read-model.cjs",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
@@ -73,6 +74,7 @@
     "test:failed": "node scripts/run-tests.mjs --failed",
     "sync:author-docs": "node scripts/sync-author-docs.mjs",
     "check:author-docs": "node scripts/sync-author-docs.mjs --check",
+    "build:codex-plugin": "node scripts/build-codex-plugin.mjs",
     "release:check": "node scripts/preflight-release.mjs"
   },
   "dependencies": {

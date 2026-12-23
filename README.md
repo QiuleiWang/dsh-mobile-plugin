@@ -21,6 +21,8 @@
 
 **这是DeepSeek Harness 的插件。** 装上之后，可以通过网络链接你的 DeepSeek Harness —— 看会话、接着聊、管理文件和工作区，进度实时同步。提高你的生产力，让你摆脱生产环境的束缚。
 
+桌面宿主开发者：[接入 Codex 已有会话的目录与只读正文](docs/codex-desktop-history.md)。
+
 它和绝大多数 DeepSeek Harness 插件不一样的一点：**这个APP不是网页套壳，它更适合生产工作，它不为噱头稀奇而设计，一切以提高生产力为原则**。
 
 <p align="center">
@@ -104,6 +106,25 @@ App 里预置了由项目运营的默认中转地址，开箱就能连；也支�
 插件默认会自动更新；不想让它自己更新，可以在插件面板里关掉。默认开着，是想让插件始终跟得上 DSH 的版本——DSH 大版本升级时，插件落后容易被落下、直接失效，跟着更新能少踩这个坑。
 
 桌面完整包的 OTA 更新，安装前会先做一次 Ed25519 签名校验：发布方用私钥对版本、平台、通道、包的 sha256 和下载地址签名，客户端用内置公钥验签，验不过就不装。签名私钥离线保管，不跟发布服务器放在一起，中转也拿不到它。
+
+### Codex 桌面端插件（Beta）
+
+仓库里还带一个装到 **Codex 桌面端 → 插件** 的桥接插件：手机仍用 AI-HUB App 和原来的配对协议，
+电脑侧换成 Codex app-server 作为会话来源。它通过 Codex 插件支持的 MCP 服务器与 SessionStart hook
+启动本地桥接，不是修改 Codex 客户端本身。
+
+构建并在 Codex 里安装：
+
+```powershell
+node scripts/build-codex-plugin.mjs
+codex plugin marketplace add <仓库>/dist/ai-hub-codex-marketplace
+codex plugin add dsh-mobile-codex@ai-hub-codex
+```
+
+重启 Codex 桌面端，在 **插件** 里启用 **AI-HUB for Codex**；然后在电脑上打开
+`http://127.0.0.1:51890/codex-mobile` 用 AI-HUB 扫码，或在新会话里让 Codex 调用配对工具。
+Codex 桥接默认用 51890，和原 DSH 插件的 51887 分开，可同时运行。当前是 Beta：中转、离线推送、
+审批转发、图片和 DSH 专属工具尚未接通，详见 [Codex 桌面端插件说明](docs/codex-desktop-plugin.md)。
 
 ## 为什么做这个
 

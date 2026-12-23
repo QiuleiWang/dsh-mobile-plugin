@@ -1,0 +1,113 @@
+# AI-HUB for Codex（Codex 桌面端插件，Beta）
+
+这个仓库除了原来的 DSH 插件，还带一个**装进 Codex 桌面端「插件」目录**的桥接插件。
+手机仍然使用 AI-HUB App 和原来的 DSH 配对协议；区别只是电脑端的数据源换成了 Codex app-server。
+
+> 当前是 Beta。先看文末「当前边界」，不要把未接通的能力当成已经可用。
+
+## 它是怎么接上的
+
+Codex 插件只能打包技能、MCP 服务器、hooks 和资源，不能直接改 Codex 的界面。这里组合使用：
+
+- `codex-plugin/.mcp.json`：启动一个很小的 stdio MCP 服务器 `codexMobile`，提供
+  `codex_mobile_start`、`codex_mobile_open_pairing`、`codex_mobile_status`、
+  `codex_mobile_stop` 工具。
+- `codex-plugin/skills/connect-phone/SKILL.md`：告诉 Codex 在用户要求「手机连上 Codex」时调用配对工具。
+- `codex-plugin/hooks/hooks.json`：`SessionStart` 时后台执行 `ensure-bridge.mjs`，自动把桥接拉起来
+  （Codex 对插件 hooks 有信任审核；不信任也不影响用 MCP 工具手动启动）。
+- `lib/codex-host/host.mjs`：本地桥接进程。它**复用** `dsh-mobile-plugin` 原来的配对、端到端加密、
+  设备凭据和 `/api/mobile/v1/*` 路由，只把 DSH 会话网关替换成
+  `lib/codex-host/gateway.cjs`，背后调用本机 Codex app-server 的 JSON-RPC 协议。
+
+手机 App 不需要任何 Codex 专用模式，也不需要改 App。
+
+## 安装
+
+先在仓库根目录构建自包含插件包：
+
+```powershell
+node scripts/build-codex-plugin.mjs
+```
+
+产物在 `dist/ai-hub-codex-marketplace/`，需要 Node 20.17+（脚本会自动加上 Node 20/22 所需的
+`--experimental-require-module`）。也可以直接拿已经构建好的
+`dist/ai-hub-codex-marketplace.zip` 解压。
+
+在解压出来的 marketplace 目录（含 `.agents/plugins/marketplace.json` 的那一层）执行：
+
+```powershell
+codex plugin marketplace add <marketplace 目录的绝对路径>
+codex plugin add dsh-mobile-codex@ai-hub-codex
+```
+
+然后重启 Codex / ChatGPT 桌面端，在 **插件（Plugins）** 里确认 **AI-HUB for Codex** 已安装并启用。
+`codex mcp list` 应能看到 `codexMobile`（状态 enabled，工作目录在插件缓存目录下）。
+
+如果 Codex 插件页已经能读到这个本地 marketplace，也可以直接在插件页里点安装，不用执行第二条
+`codex plugin add`。
+
+## 配对
+
+插件启用后，在一个新会话里对 Codex 说：
+
+> 把手机连上 Codex，显示配对二维码。
+
+Codex 会调用 `codex_mobile_open_pairing`，在电脑浏览器打开
+`http://127.0.0.1:51890/codex-mobile`（实际端口以工具返回为准）。在 **AI-HUB 手机 App** 里选择
+扫码配对即可。配对页只在电脑本机可打开；二维码里带的是局域网地址，所以电脑和手机要在同一个
+可互通的网络里，Windows 防火墙也要允许对应 Node/Codex 进程监听 TCP 51890。
+
+也可以不经过 Codex 对话，直接在电脑浏览器打开上面那个本地地址；桥接没在跑时，可在会话里让
+Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-bridge.mjs`。
+
+### 和原 DSH 移动端插件共存
+
+- DSH 的 `dsh-mobile-plugin`：默认局域网端口 **51887**，状态在 `~/.dsh/`。
+- Codex 桥接：默认端口 **51890**，状态在 `~/.dsh-codex-mobile/`（独立实例号、票据、设备凭据）。
+- 两个可以同时运行，在 AI-HUB 里是两台不同的电脑，各自配对。
+- Codex 桥接关闭了复用路由层里的 DSH LAN sidecar / 中转，只由自己的 HTTP 服务监听 51890；
+  这样不会去抢 DSH 的 51887，也不会重复注册中继。
+- 需要换端口时设置环境变量 `CODEX_MOBILE_PORT`；不要把 Codex 桥接设成 51887，否则就会和 DSH 冲突。
+  当前端口被占时不会自动改端口，需要换一个 `CODEX_MOBILE_PORT` 重启桥接。
+
+## 当前边界
+
+已经接通并在合成客户端/真实 Codex 会话上验证的：
+
+- 配对握手与协议 v2 请求/响应信封（直接复用原 `dsh-mobile-plugin` 的路由与加密代码）。
+- 列出 Codex **当前账号、可见、未归档的普通交互会话**，自动翻页（每页 100 条）；
+  新建但还没被 Codex 状态库索引的会话会通过 `thread/read` 和内存目录补齐。
+- 读取已保存的对话正文（只投影用户文本和最终助手文本；不重放工具、推理、隐藏回复）。
+- 读取 Codex 模型目录、为会话选择模型、给新建会话使用当前账号目录里的默认模型。
+- 给原 Codex 线程发文本：在提交前先落盘投递记录，收到 Codex 原生 `turnId` 才确认，重复的
+  `clientMessageId` 不重复发送。中断当前 turn、改名、分叉的网关方法已实现，但还没有做真实手机端到端验证。
+- 会话 SSE 流：复用原协议的加密帧；Codex 已保存的用户/最终助手消息通过 live-tail 轮询补齐
+  （不是模型 token 级实时流）。
+
+还没有接通 / 明确不支持的：
+
+- **中转**（`relayUrl` / 公网 relay）和离线推送；当前只监听本机局域网 HTTP。
+- **审批转发**：Codex 发来的命令/文件/权限请求当前会被 bridge 明确拒绝（decline），不会出现在手机上。
+  需要让手机审批的回合会失败；请在电脑上处理审批，或等后续接入。
+- 图片/附件上传、图片生成、语音、工作区目录管理、Git/终端/定时任务等 DSH 专属功能。
+- 已归档会话、子代理/隐藏/`ambient` 内部线程、其他账号/机器的会话、Codex Cloud 任务。
+- Codex Cloud / 官方手机远控的中继服务没有使用；不要把它和 OpenAI 官方远程连接混为一谈。
+
+## 构建与验证
+
+- 构建：`node scripts/build-codex-plugin.mjs`（输出到 `dist/ai-hub-codex-marketplace/`）。
+- 回归：`node --test test/codex-host.test.cjs test/codex-read-model.test.cjs test/codex-desktop-delivery.test.cjs test/native-*.test.cjs`。
+- 安装烟测：在隔离 `CODEX_HOME` 里执行 `codex plugin marketplace add ...`、`codex plugin add ...`、
+  `codex mcp list`，确认 `codexMobile` 被 Codex 识别。
+- 协议联调：用遵循 `docs/mobile-api-contract.md` 的合成客户端完成配对、列表、历史、模型、发送回执
+  和 SSE 帧解密。实际 AI-HUB 图形界面没有在本次环境里做端到端点击验收；模型实际生成回复还依赖
+  Codex 账号可用的模型目录（把不适用于当前账号的 `config.toml` 默认模型拿来测试会得到 Codex 自己的
+  `model_not_found`）。
+
+## 相关文件
+
+- `codex-plugin/`：Codex 插件模板（manifest、`.mcp.json`、技能、hook、MCP 脚本）。
+- `lib/codex-host/`：桥接宿主、Codex app-server 客户端与网关映射。
+- `lib/host/codex-*`：Codex 会话读取、实时补尾与原生投递回执适配。
+- `scripts/build-codex-plugin.mjs`：构建脚本。
+- `dist/ai-hub-codex-marketplace/`：构建产物（交给 Codex 的 marketplace 根目录）。

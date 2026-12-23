@@ -1,0 +1,19 @@
+{
+  "description": "Start the AI-HUB mobile bridge when a Codex desktop session starts.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/scripts/ensure-bridge.mjs\" --quiet",
+            "async": true,
+            "timeout": 30,
+            "statusMessage": "Starting AI-HUB mobile bridge"
+          }
+        ]
+      }
+    ]
+  }
+}

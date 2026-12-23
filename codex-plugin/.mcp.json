@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "codexMobile": {
+      "title": "AI-HUB Mobile Bridge",
+      "description": "Start, stop and pair the AI-HUB mobile bridge for this Codex desktop.",
+      "cwd": ".",
+      "command": "node",
+      "args": [
+        "./scripts/mcp-server.mjs"
+      ],
+      "env_vars": [
+        "CODEX_HOME",
+        "CODEX_CLI_PATH",
+        "CODEX_MCP_NODE_PATH",
+        "CODEX_BROWSER_USE_NODE_PATH",
+        "USERPROFILE",
+        "HOME",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PATH",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY"
+      ],
+      "startup_timeout_sec": 20
+    }
+  }
+}

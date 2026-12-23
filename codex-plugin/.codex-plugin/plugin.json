@@ -1,0 +1,35 @@
+{
+  "name": "dsh-mobile-codex",
+  "version": "0.1.0",
+  "description": "AI-HUB mobile bridge for Codex desktop (beta). Reuses the AI-HUB / DSH mobile protocol so the phone app can pair with this Codex.",
+  "author": {
+    "name": "QiuleiWang"
+  },
+  "homepage": "https://github.com/QiuleiWang/dsh-mobile-plugin",
+  "license": "MIT",
+  "keywords": [
+    "ai-hub",
+    "dsh",
+    "mobile",
+    "remote-control",
+    "codex-desktop"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "AI-HUB for Codex",
+    "shortDescription": "Connect AI-HUB on your phone to this Codex",
+    "longDescription": "Start a local AI-HUB mobile bridge for Codex desktop. The bridge uses the same pairing, end-to-end encryption and /api/mobile/v1 protocol as dsh-mobile-plugin, so AI-HUB can list Codex threads, read saved dialogue, switch models and send text messages. Beta: relay/offline push, approvals, images and non-chat DSH tools are not yet bridged.",
+    "developerName": "QiuleiWang",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Connect my phone to this Codex desktop with AI-HUB and show the pairing QR code."
+    ],
+    "brandColor": "#4D6BFE",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
+}
