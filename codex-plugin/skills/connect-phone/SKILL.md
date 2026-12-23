@@ -9,9 +9,12 @@ Use the bundled MCP server `codexMobile` (if exposed under a namespace, the tool
 names still end in `codex_mobile_open_pairing`, `codex_mobile_status`, etc.).
 
 1. If the user asks to connect their phone or show the QR code, call
-   `codex_mobile_open_pairing`. It starts the local bridge when needed and opens
-   the loopback-only pairing page in the computer browser. Tell the user to
-   scan the page with the **AI-HUB** phone app (the same app used for DSH).
+   `codex_mobile_pairing_qr`. It starts the local bridge when needed and returns
+   the QR code as a PNG image that Codex displays inline in this conversation.
+   Tell the user to scan that QR with the **AI-HUB** phone app (the same app
+   used for DSH). Do not print the pairing payload as text. If the user asks to
+   open the browser page instead, call `codex_mobile_open_pairing`; it opens the
+   loopback-only pairing page on the computer.
 2. If the user only asks about the bridge status, call `codex_mobile_status`.
 3. The page is usually `http://127.0.0.1:51890/codex-mobile`. The bridge binds
    port `51890` on the LAN by default so the phone can reach it. Set

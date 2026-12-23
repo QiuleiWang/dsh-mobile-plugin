@@ -195,3 +195,32 @@ export async function openPairingPage() {
   } catch { opened = false; }
   return { ...result, opened };
 }
+
+/**
+ * Build the same one-time pairing payload as the loopback page, then return a
+ * PNG QR that an MCP host can display inline in the conversation. The payload
+ * itself is never put in the tool's text/structured output because it contains
+ * the one-time pairing ticket.
+ */
+export async function pairingQr(status) {
+  if (!status || !Number.isInteger(status.port)) throw new Error('移动桥状态里没有端口');
+  // lib/relay/core.js snapshots its state path at require time. This process is
+  // the MCP server, not the bridge host, so point it at the Codex bridge home
+  // before requiring it.
+  const previousDshHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = mobileHome();
+  try {
+    const { createRequire } = await import('node:module');
+    const require = createRequire(import.meta.url);
+    const core = require(path.join(PLUGIN_ROOT, 'lib', 'relay', 'core.js'));
+    const { pairingPayload } = require(path.join(PLUGIN_ROOT, 'lib', 'relay', 'pairing-payload.cjs'));
+    const QRCode = require('qrcode');
+    const state = core.loadState();
+    const { payload, text } = pairingPayload({ ...state, lanEnabled: true }, status.port);
+    const png = await QRCode.toBuffer(text, { type: 'png', width: 560, margin: 1, errorCorrectionLevel: 'M' });
+    return { pngBase64: png.toString('base64'), payload };
+  } finally {
+    if (previousDshHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousDshHome;
+  }
+}

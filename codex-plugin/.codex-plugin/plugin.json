@@ -15,12 +15,14 @@
     "codex-desktop"
   ],
   "skills": "./skills/",
+  "onboardingSkill": "./skills/connect-phone/SKILL.md",
   "interface": {
     "displayName": "AI-HUB for Codex",
     "shortDescription": "Connect AI-HUB on your phone to this Codex",
     "longDescription": "Start a local AI-HUB mobile bridge for Codex desktop. The bridge uses the same pairing, end-to-end encryption and /api/mobile/v1 protocol as dsh-mobile-plugin, so AI-HUB can list Codex threads, read saved dialogue, switch models and send text messages. Beta: relay/offline push, approvals, images and non-chat DSH tools are not yet bridged.",
     "developerName": "QiuleiWang",
     "category": "Productivity",
+    "websiteURL": "http://127.0.0.1:51890/codex-mobile",
     "capabilities": [
       "Read",
       "Write"

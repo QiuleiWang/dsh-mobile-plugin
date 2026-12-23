@@ -8,7 +8,7 @@
 
 import readline from 'node:readline';
 import {
-  ensureBridge, stopBridge, openPairingPage, readStatus, healthOf, mobileHome, logFile,
+  ensureBridge, stopBridge, openPairingPage, pairingQr, readStatus, healthOf, mobileHome, logFile,
 } from './bridge-control.mjs';
 
 const VERSION = '0.1.0';
@@ -27,6 +27,13 @@ const TOOLS = [
     name: 'codex_mobile_open_pairing',
     title: 'Open phone pairing page',
     description: 'Start the bridge if needed and open the loopback-only AI-HUB pairing page in this computer browser. The user scans its QR code with the AI-HUB phone app.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: 'codex_mobile_pairing_qr',
+    title: 'Show phone pairing QR in chat',
+    description: 'Start the bridge if needed and return the AI-HUB phone pairing QR code as a PNG image inline in the conversation. Prefer this when the user asks to show the pairing QR code.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },
@@ -64,6 +71,23 @@ function toolResult(value, isError = false) {
 
 async function callTool(name) {
   try {
+    if (name === 'codex_mobile_pairing_qr') {
+      const result = await ensureBridge();
+      const qr = await pairingQr(result.status);
+      return {
+        content: [
+          { type: 'text', text: `用 AI-HUB 手机 App 扫描下面的配对二维码。\n\n电脑本机配对页：${result.status.url}\n\n手机和电脑需在同一局域网内；如果二维码已使用过，请重新生成。` },
+          { type: 'image', data: qr.pngBase64, mimeType: 'image/png' },
+        ],
+        structuredContent: {
+          ok: true,
+          url: result.status.url,
+          pid: result.status.pid,
+          reused: result.reused === true,
+          next: 'Scan the QR shown in this conversation with the AI-HUB phone app. The pairing payload is deliberately not returned as text.',
+        },
+      };
+    }
     if (name === 'codex_mobile_start' || name === 'codex_mobile_open_pairing') {
       if (name === 'codex_mobile_open_pairing') {
         const result = await openPairingPage();
@@ -112,12 +136,19 @@ async function handle(message) {
   const { id, method, params } = message;
   if (id === undefined || id === null) return; // notification
   if (method === 'initialize') {
+    // Codex may load the plugin before the SessionStart hook has been trusted.
+    // Start the bridge in the background so the plugin's Website link is usable
+    // as soon as the user opens it. Errors stay local and the pairing tools
+    // retry synchronously and report fuller diagnostics.
+    void ensureBridge().catch((error) => {
+      process.stderr.write(`[ai-hub-codex] background bridge start failed: ${error?.message || error}\n`);
+    });
     const requested = params?.protocolVersion || PROTOCOL_VERSION;
     emit(id, {
       protocolVersion: requested,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: SERVER_NAME, version: VERSION },
-      instructions: 'AI-HUB mobile bridge for Codex desktop. When the user asks to connect their phone or show a pairing QR, call codex_mobile_open_pairing.',
+      instructions: 'AI-HUB mobile bridge for Codex desktop. When the user asks to connect their phone or show a pairing QR, call codex_mobile_pairing_qr so the QR PNG appears inline in this conversation (or codex_mobile_open_pairing to open the loopback browser page instead).',
     });
     return;
   }

@@ -10,7 +10,8 @@
 Codex 插件只能打包技能、MCP 服务器、hooks 和资源，不能直接改 Codex 的界面。这里组合使用：
 
 - `codex-plugin/.mcp.json`：启动一个很小的 stdio MCP 服务器 `codexMobile`，提供
-  `codex_mobile_start`、`codex_mobile_open_pairing`、`codex_mobile_status`、
+  `codex_mobile_pairing_qr`（在对话里直接返回二维码 PNG）、`codex_mobile_open_pairing`
+  （打开本机浏览器配对页）、`codex_mobile_start`、`codex_mobile_status`、
   `codex_mobile_stop` 工具。
 - `codex-plugin/skills/connect-phone/SKILL.md`：告诉 Codex 在用户要求「手机连上 Codex」时调用配对工具。
 - `codex-plugin/hooks/hooks.json`：`SessionStart` 时后台执行 `ensure-bridge.mjs`，自动把桥接拉起来
@@ -52,10 +53,17 @@ codex plugin add dsh-mobile-codex@ai-hub-codex
 
 > 把手机连上 Codex，显示配对二维码。
 
-Codex 会调用 `codex_mobile_open_pairing`，在电脑浏览器打开
-`http://127.0.0.1:51890/codex-mobile`（实际端口以工具返回为准）。在 **AI-HUB 手机 App** 里选择
-扫码配对即可。配对页只在电脑本机可打开；二维码里带的是局域网地址，所以电脑和手机要在同一个
+Codex 会调用 `codex_mobile_pairing_qr`，把配对二维码 **直接作为图片显示在当前对话里**；
+同时返回 `http://127.0.0.1:51890/codex-mobile` 这个电脑本机配对页地址。在 **AI-HUB 手机 App**
+里扫描对话中的二维码即可。也可以让 Codex 调用 `codex_mobile_open_pairing`，改在电脑浏览器打开配对页。
+配对页只在电脑本机可打开；二维码里带的是局域网地址，所以电脑和手机要在同一个
 可互通的网络里，Windows 防火墙也要允许对应 Node/Codex 进程监听 TCP 51890。
+
+Codex 的插件平台没有给“插件详情页”自定义按钮/面板的接口。这里把清单里的 **Website（网站）**
+链接指向了本机配对页 `http://127.0.0.1:51890/codex-mobile`：MCP 服务器或 SessionStart hook 启动桥接后，
+在 Codex 的插件详情里点这个链接，就会在电脑浏览器打开配对二维码页。也可以在对话里用默认提示 /
+连接手机技能，让 `codex_mobile_pairing_qr` 把二维码图片直接显示在对话里（或由
+`codex_mobile_open_pairing` 打开浏览器页）。
 
 也可以不经过 Codex 对话，直接在电脑浏览器打开上面那个本地地址；桥接没在跑时，可在会话里让
 Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-bridge.mjs`。

@@ -123,6 +123,8 @@ codex plugin add dsh-mobile-codex@ai-hub-codex
 
 重启 Codex 桌面端，在 **插件** 里启用 **AI-HUB for Codex**；然后在电脑上打开
 `http://127.0.0.1:51890/codex-mobile` 用 AI-HUB 扫码，或在新会话里让 Codex 调用配对工具。
+插件详情里的 **Website / 网站** 链接也指向这个本机配对页；会话里让 Codex 显示配对码时，二维码图片
+还会直接显示在 Codex 对话中。
 Codex 桥接默认用 51890，和原 DSH 插件的 51887 分开，可同时运行。当前是 Beta：中转、离线推送、
 审批转发、图片和 DSH 专属工具尚未接通，详见 [Codex 桌面端插件说明](docs/codex-desktop-plugin.md)。
 
