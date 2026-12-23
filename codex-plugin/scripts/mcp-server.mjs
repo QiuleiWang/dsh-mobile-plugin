@@ -11,7 +11,7 @@ import {
   ensureBridge, stopBridge, openPairingPage, pairingQr, readStatus, healthOf, mobileHome, logFile,
 } from './bridge-control.mjs';
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 const SERVER_NAME = 'ai-hub-codex-mobile';
 const PROTOCOL_VERSION = '2025-06-18';
 

@@ -123,13 +123,15 @@ codex plugin add dsh-mobile-codex@ai-hub-codex
 
 重启 Codex 桌面端，在 **插件** 里启用 **AI-HUB for Codex**；然后在电脑上打开
 `http://127.0.0.1:51890/codex-mobile` 用 AI-HUB 扫码，或在新会话里让 Codex 调用配对工具。
-插件详情里的 **Website / 网站** 链接也指向这个本机配对页；会话里让 Codex 显示配对码时，二维码图片
+这个地址会打开复用自原插件的完整控制台（配对二维码、远程控制、网络配置、流量与设备）。
+插件详情里的 **Website / 网站** 链接也指向这个本机控制台；会话里让 Codex 显示配对码时，二维码图片
 还会直接显示在 Codex 对话中。
 在 Codex 对话里问「查一下我的 Codex 用量」时可调用 `codex_mobile_usage` 读取当前账号的额度窗口与 token 用量；
 AI-HUB 手机端的用量页在 Codex 桥接下也会展示 Codex 账号的累计 token、每日 token、范围合计和热力图。
 Codex 只返回账号级每日总量，所以会话、模型和分项卡片是汇总占位，不代表真实拆分；额度窗口仍在 Codex 对话里查看。
-Codex 桥接默认用 51890，和原 DSH 插件的 51887 分开，可同时运行。当前是 Beta：中转、离线推送、
-审批转发、图片和 DSH 专属工具尚未接通，详见 [Codex 桌面端插件说明](docs/codex-desktop-plugin.md)。
+Codex 桥接默认用 51890，和原 DSH 插件的 51887 分开，可同时运行。当前是 Beta：审批转发、图片和
+DSH 专属工具尚未接通；完整控制台中的网络与 DSH 专属功能尚未全部在 Codex 上验收，详见
+[Codex 桌面端插件说明](docs/codex-desktop-plugin.md)。
 
 ## 为什么做这个
 

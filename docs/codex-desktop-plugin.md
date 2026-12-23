@@ -54,16 +54,16 @@ codex plugin add dsh-mobile-codex@ai-hub-codex
 > 把手机连上 Codex，显示配对二维码。
 
 Codex 会调用 `codex_mobile_pairing_qr`，把配对二维码 **直接作为图片显示在当前对话里**；
-同时返回 `http://127.0.0.1:51890/codex-mobile` 这个电脑本机配对页地址。在 **AI-HUB 手机 App**
-里扫描对话中的二维码即可。也可以让 Codex 调用 `codex_mobile_open_pairing`，改在电脑浏览器打开配对页。
-配对页只在电脑本机可打开；二维码里带的是局域网地址，所以电脑和手机要在同一个
-可互通的网络里，Windows 防火墙也要允许对应 Node/Codex 进程监听 TCP 51890。
+同时返回 `http://127.0.0.1:51890/codex-mobile` 这个电脑本机控制台地址。该地址会跳转到
+**复用自原插件的完整控制台**（配对二维码、允许配对 / 远程控制开关、网络配置、流量与设备），
+不再是一个单独的简化配对页。在 **AI-HUB 手机 App** 里扫描二维码即可；也可以让 Codex 调用
+`codex_mobile_open_pairing`，改在电脑浏览器打开控制台。控制台只在电脑本机可打开。
 
 Codex 的插件平台没有给“插件详情页”自定义按钮/面板的接口。这里把清单里的 **Website（网站）**
 链接指向了本机配对页 `http://127.0.0.1:51890/codex-mobile`：MCP 服务器或 SessionStart hook 启动桥接后，
-在 Codex 的插件详情里点这个链接，就会在电脑浏览器打开配对二维码页。也可以在对话里用默认提示 /
+在 Codex 的插件详情里点这个链接，就会在电脑浏览器打开完整控制台。也可以在对话里用默认提示 /
 连接手机技能，让 `codex_mobile_pairing_qr` 把二维码图片直接显示在对话里（或由
-`codex_mobile_open_pairing` 打开浏览器页）。
+`codex_mobile_open_pairing` 打开浏览器控制台）。
 
 也可以不经过 Codex 对话，直接在电脑浏览器打开上面那个本地地址；桥接没在跑时，可在会话里让
 Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-bridge.mjs`。
@@ -73,8 +73,8 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
 - DSH 的 `dsh-mobile-plugin`：默认局域网端口 **51887**，状态在 `~/.dsh/`。
 - Codex 桥接：默认端口 **51890**，状态在 `~/.dsh-codex-mobile/`（独立实例号、票据、设备凭据）。
 - 两个可以同时运行，在 AI-HUB 里是两台不同的电脑，各自配对。
-- Codex 桥接关闭了复用路由层里的 DSH LAN sidecar / 中转，只由自己的 HTTP 服务监听 51890；
-  这样不会去抢 DSH 的 51887，也不会重复注册中继。
+- Codex 桥接的 HTTP 服务默认监听 51890，状态在 `~/.dsh-codex-mobile/`；完整控制台里开启远程控制后，
+  会像原版插件一样按需启动 DSH sidecar（自动选择空闲端口）与配置的隧道，状态和 DSH 实例隔离。
 - 需要换端口时设置环境变量 `CODEX_MOBILE_PORT`；不要把 Codex 桥接设成 51887，否则就会和 DSH 冲突。
   当前端口被占时不会自动改端口，需要换一个 `CODEX_MOBILE_PORT` 重启桥接。
 
@@ -104,7 +104,10 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
 
 还没有接通 / 明确不支持的：
 
-- **中转**（`relayUrl` / 公网 relay）和离线推送；当前只监听本机局域网 HTTP。
+- 完整控制台里的公网中转 / Cloudflare 等网络功能复用 DSH 移动层；本次验证了局域网
+  sidecar 和 Cloudflare 的健康检查可达 Codex 桥接，但完整的手机端远程对话与离线推送还没有做全链路验收。
+- 控制台里与 DSH 宿主强绑定的功能（例如自动更新插件、DSH 专属网络服务）仍会显示，但不代表
+  Codex 桥接都实现了；不要把其中的自动更新当成 Codex 插件更新入口。
 - **审批转发**：Codex 发来的命令/文件/权限请求当前会被 bridge 明确拒绝（decline），不会出现在手机上。
   需要让手机审批的回合会失败；请在电脑上处理审批，或等后续接入。
 - 图片/附件上传、图片生成、语音、工作区目录管理、Git/终端/定时任务等 DSH 专属功能。
