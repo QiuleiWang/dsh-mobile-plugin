@@ -93,7 +93,12 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
   （不是模型 token 级实时流）。
 - Codex 用量查询：MCP 工具 `codex_mobile_usage` 通过 app-server 的
   `account/rateLimits/read` 和 `account/usage/read` 读取当前账号的额度窗口、重置时间、
-  累计 token 和最近每日 token。只在 Codex 对话里展示；AI-HUB 手机 App 的 DSH 用量页还没有改成 Codex 数据。
+  累计 token 和最近每日 token。
+- 手机端用量统计：Codex 桥接注册 `codexMobileStats` 服务，复用移动端的
+  `/api/mobile/v1/stats/overview`，把同一份 Codex 账号 token 数据映射成原有的六档
+  `overview` / `ranges`（累计、每日、范围合计、热力图）。Codex 只提供账号级每日总 token，
+  没有按真实会话、模型或输入/输出拆分的完整数据，因此页面里的会话 / 模型卡片是汇总占位，
+  只有总量和每日趋势来自 Codex。`fresh=1` 会绕过短时缓存重新读取；普通轮询在 15 秒内复用同一份结果。
 
 还没有接通 / 明确不支持的：
 
@@ -101,14 +106,17 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
 - **审批转发**：Codex 发来的命令/文件/权限请求当前会被 bridge 明确拒绝（decline），不会出现在手机上。
   需要让手机审批的回合会失败；请在电脑上处理审批，或等后续接入。
 - 图片/附件上传、图片生成、语音、工作区目录管理、Git/终端/定时任务等 DSH 专属功能。
-- AI-HUB 原生的用量/额度页面（它读的是 DSH 自己的统计账本，不是 Codex app-server）。
+- 手机端的 Codex 额度窗口专用 UI：5 小时 / 每周已用百分比与重置时间仍通过
+  `codex_mobile_usage` 在 Codex 对话里查看；原生 AI-HUB 用量页展示的是 token 统计，
+  不展示这些额度窗口。Codex 账号级总 token 与每日 token 之外的真实会话 / 模型 /
+  输入输出拆分也没有数据来源。
 - 已归档会话、子代理/隐藏/`ambient` 内部线程、其他账号/机器的会话、Codex Cloud 任务。
 - Codex Cloud / 官方手机远控的中继服务没有使用；不要把它和 OpenAI 官方远程连接混为一谈。
 
 ## 构建与验证
 
 - 构建：`node scripts/build-codex-plugin.mjs`（输出到 `dist/ai-hub-codex-marketplace/`）。
-- 回归：`node --test test/codex-host.test.cjs test/codex-read-model.test.cjs test/codex-desktop-delivery.test.cjs test/native-*.test.cjs`。
+- 回归：`node --test test/codex-host.test.cjs test/codex-read-model.test.cjs test/codex-desktop-delivery.test.cjs test/stats-ledger.test.cjs test/native-*.test.cjs`。
 - 安装烟测：在隔离 `CODEX_HOME` 里执行 `codex plugin marketplace add ...`、`codex plugin add ...`、
   `codex mcp list`，确认 `codexMobile` 被 Codex 识别。
 - 协议联调：用遵循 `docs/mobile-api-contract.md` 的合成客户端完成配对、列表、历史、模型、发送回执

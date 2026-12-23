@@ -25,7 +25,10 @@ names still end in `codex_mobile_open_pairing`, `codex_mobile_status`, etc.).
    the DSH usage ledger.
 5. This is the beta Codex desktop bridge. It currently mirrors Codex threads in
    the AI-HUB session list, reads saved dialogue, switches model, sends text
-   messages, interrupts and renames threads. Relay / offline push, approval
+   messages, interrupts and renames threads. The phone's usage statistics page
+   is also fed from the same Codex account's token totals and daily buckets;
+   those are account-level aggregates, not real per-thread or per-model totals.
+   Relay / offline push, approval
    forwarding, image upload and DSH-only tools such as Git or schedules are not
    yet bridged. Do not claim those work.
 6. Never claim the phone is paired just because the bridge is running; pairing
