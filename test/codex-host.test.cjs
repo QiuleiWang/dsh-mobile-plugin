@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  CodexGateway, summaryOfThread, normalizeDailyUsageBuckets,
+  CodexGateway, summaryOfThread, normalizeDailyUsageBuckets, workspacesFromThreads,
+  workspaceItemsFromSources,
 } = require('../lib/codex-host/gateway.cjs');
 const { makeTransport, adaptThreadListParams } = require('../lib/codex-host/app-server.cjs');
 const { buildCodexStats, createCodexStatsService } = require('../lib/codex-host/stats.cjs');
@@ -128,6 +129,125 @@ test('summaryOfThread: keeps the mobile-visible title fallback order', () => {
   assert.equal(summaryOfThread({ id: 'x', name: 'Named', preview: 'preview' }).projections.values.title, 'Named');
   assert.equal(summaryOfThread({ id: 'x', preview: ' preview ', cwd: 'C:/p' }).projections.values.title, 'preview');
   assert.equal(summaryOfThread({ id: 'x', cwd: 'C:/p' }).projections.values.title, 'p');
+});
+
+test('Codex workspaces: groups visible threads by cwd into stable DSH-shaped projects', () => {
+  const threads = [
+    { id: 't1', cwd: 'C:\\Work\\Alpha', name: 'one', createdAt: 100, updatedAt: 200 },
+    { id: 't2', cwd: 'c:/work/alpha/', name: 'two', createdAt: 150, updatedAt: 300 },
+    { id: 't3', cwd: 'C:\\Work\\Beta', name: 'three', createdAt: 50, updatedAt: 250 },
+    { id: 'hidden', cwd: 'C:\\Work\\Alpha', threadSource: 'chatgpt_hidden' },
+    { id: 'ephemeral', cwd: 'C:\\Work\\Alpha', ephemeral: true },
+    { id: 'no-cwd', cwd: '' },
+  ];
+  const first = workspacesFromThreads(threads);
+  assert.equal(first.length, 2);
+  const alpha = first.find((workspace) => workspace.sessionIds.includes('t2'));
+  assert.deepEqual(alpha.sessionIds, ['t2', 't1']);
+  assert.equal(alpha.title.toLowerCase(), 'alpha');
+  assert.equal(alpha.path.toLowerCase(), 'c:/work/alpha/');
+  assert.match(alpha.workspaceId, /^codex-[0-9a-f]{16}$/);
+  assert.equal(alpha.createdAt, new Date(100_000).toISOString());
+  assert.equal(alpha.updatedAt, new Date(300_000).toISOString());
+  const beta = first.find((workspace) => workspace.title === 'Beta');
+  assert.deepEqual(beta.sessionIds, ['t3']);
+  assert.equal(first[0].workspaceId, alpha.workspaceId, 'projects are ordered by their most recent thread');
+  const reversed = workspacesFromThreads([...threads].reverse());
+  assert.deepEqual(reversed, first, 'workspace output is stable across list order and path casing');
+});
+
+test('CodexGateway workspace.list returns projects derived from the current account threads', async () => {
+  const calls = [];
+  const gateway = gatewayWith(async (method, params) => {
+    calls.push([method, params]);
+    if (method === 'thread/list') {
+      return {
+        data: [
+          { id: 't1', cwd: 'C:\\Work\\Alpha', preview: 'one', updatedAt: 20, status: { type: 'idle' } },
+          { id: 't2', cwd: 'C:\\Work\\Alpha', preview: 'two', updatedAt: 30, status: { type: 'idle' } },
+          { id: 't3', cwd: 'C:\\Work\\Beta', preview: 'three', updatedAt: 25, status: { type: 'idle' } },
+        ],
+        nextCursor: null,
+      };
+    }
+    if (method === 'thread/start') return { thread: { id: 'new', cwd: params.cwd, updatedAt: 40 } };
+    if (method === 'model/list') return { data: [] };
+    return {};
+  });
+
+  const response = await gateway.invoke({ namespace: 'workspace', method: 'list', args: {} });
+  assert.equal(response.items.length, 2);
+  assert.equal(response.items[0].title, 'Alpha');
+  assert.deepEqual(response.items[0].sessionIds, ['t2', 't1']);
+  assert.deepEqual(response.archivedSessionIds, []);
+  assert.deepEqual(response.pinnedSessionIds, []);
+  assert.equal(calls.filter(([method]) => method === 'thread/list').length, 1);
+
+  await gateway.invoke({ namespace: 'session', method: 'create', args: { request: { cwd: 'C:\\Work\\Gamma' } } });
+  assert.deepEqual(gateway.getWorkspaceItems().map((workspace) => workspace.title), ['Gamma', 'Alpha', 'Beta'],
+    'a newly created session adds its directory without waiting for a list refresh');
+});
+
+test('Codex workspaces: first-class projects stay visible even with no conversations and keep membership', () => {
+  const projects = [
+    { id: 'p-empty', name: '空项目', roots: [{ path: 'D:\\empty' }], createdAt: 100, updatedAt: 100, recencyAt: null },
+    { id: 'p-kbe', name: 'kbe-rust', roots: [{ path: 'D:\\docker_imags\\kbe-rust' }], createdAt: 200, updatedAt: 300, recencyAt: 400 },
+  ];
+  const threads = [
+    { id: 'in-project', projectId: 'p-kbe', cwd: 'D:\\docker_imags\\kbe-rust\\sub', updatedAt: 450 },
+    { id: 'unfiled', cwd: 'D:\\scratch\\demo', updatedAt: 350 },
+  ];
+  const items = workspaceItemsFromSources(projects, threads);
+  assert.equal(items.length, 3);
+  assert.equal(items[0].workspaceId, 'codex-project-p-empty');
+  assert.equal(items[0].title, '空项目');
+  assert.deepEqual(items[0].sessionIds, []);
+  assert.equal(items[0].path, 'D:\\empty');
+  assert.equal(items[1].workspaceId, 'codex-project-p-kbe');
+  assert.equal(items[1].title, 'kbe-rust');
+  assert.deepEqual(items[1].sessionIds, ['in-project']);
+  assert.equal(items[1].updatedAt, new Date(400_000).toISOString());
+  assert.equal(items[2].title, 'demo');
+  assert.deepEqual(items[2].sessionIds, ['unfiled']);
+});
+
+test('CodexGateway: project/list projects win over cwd groups, and workspaceId selects the project directory', async () => {
+  let started = null;
+  const gateway = gatewayWith(async (method, params) => {
+    if (method === 'project/list') {
+      return {
+        data: [{
+          id: 'p-kbe', name: 'kbe-rust', roots: [{ path: 'D:\\docker_imags\\kbe-rust' }],
+          createdAt: 100, updatedAt: 200, recencyAt: null,
+        }],
+        nextCursor: null,
+      };
+    }
+    if (method === 'thread/list') {
+      return {
+        data: [
+          { id: 't1', projectId: 'p-kbe', cwd: 'D:\\docker_imags\\kbe-rust', updatedAt: 20 },
+          { id: 't2', cwd: 'D:\\loose\\project', updatedAt: 10 },
+        ],
+        nextCursor: null,
+      };
+    }
+    if (method === 'model/list') return { data: [] };
+    if (method === 'thread/start') { started = params; return { thread: { id: 'new', cwd: params.cwd, updatedAt: 30 } }; }
+    return {};
+  });
+  const listed = await gateway.invoke({ namespace: 'workspace', method: 'list', args: {} });
+  assert.equal(listed.items.length, 2);
+  assert.equal(listed.items[0].workspaceId, 'codex-project-p-kbe');
+  assert.deepEqual(listed.items[0].sessionIds, ['t1']);
+  assert.equal(listed.items[1].title, 'project');
+  assert.deepEqual(listed.items[1].sessionIds, ['t2']);
+
+  await gateway.invoke({
+    namespace: 'session', method: 'create',
+    args: { request: { workspaceId: 'codex-project-p-kbe' } },
+  });
+  assert.equal(started.cwd, 'D:\\docker_imags\\kbe-rust');
 });
 
 test('CodexGateway usage: reads quota windows and token summary without forwarding account ids', async () => {
