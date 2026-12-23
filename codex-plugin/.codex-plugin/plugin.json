@@ -1,6 +1,6 @@
 {
   "name": "dsh-mobile-codex",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AI-HUB mobile bridge for Codex desktop (beta). Reuses the AI-HUB / DSH mobile protocol so the phone app can pair with this Codex.",
   "author": {
     "name": "QiuleiWang"

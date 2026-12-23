@@ -57,6 +57,32 @@ function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
+function tryAcquireStartLock(lockDir) {
+  try {
+    fs.mkdirSync(lockDir);
+    fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearStaleStartLock(lockDir) {
+  try {
+    const age = Date.now() - fs.statSync(lockDir).mtimeMs;
+    let owner = 0;
+    try { owner = Number(fs.readFileSync(path.join(lockDir, 'pid'), 'utf8')); } catch { /* owner may still be writing it */ }
+    // A live owner that has held the lock for more than 30s is presumed stuck.
+    // A dead owner can be cleared immediately instead of making the user wait.
+    const ownerGone = Number.isInteger(owner) && owner > 0 && !isAlive(owner);
+    if (age <= 30000 && !ownerGone) return false;
+    fs.rmSync(lockDir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function tailLog(max = 4000) {
   try {
     const text = fs.readFileSync(logFile(), 'utf8');
@@ -65,6 +91,8 @@ export function tailLog(max = 4000) {
     return '';
   }
 }
+
+export { tryAcquireStartLock, clearStaleStartLock };
 
 function spawnHost() {
   const home = mobileHome();
@@ -114,17 +142,8 @@ export async function ensureBridge({ waitMs = 20000 } = {}) {
   }
   // Avoid two concurrent starts: use a tiny lock directory with a stale check.
   const lockDir = path.join(mobileHome(), 'bridge-start.lock');
-  let locked = false;
-  try {
-    fs.mkdirSync(lockDir);
-    fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid));
-    locked = true;
-  } catch {
-    try {
-      const age = Date.now() - fs.statSync(lockDir).mtimeMs;
-      if (age > 30000) fs.rmSync(lockDir, { recursive: true, force: true });
-    } catch { /* another process may have removed it */ }
-  }
+  let locked = tryAcquireStartLock(lockDir);
+  if (!locked && clearStaleStartLock(lockDir)) locked = tryAcquireStartLock(lockDir);
   if (!locked) {
     // Another caller is starting the bridge; wait for its result.
     const until = Date.now() + waitMs;

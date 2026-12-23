@@ -62,9 +62,10 @@ if (fs.existsSync(codexDocs)) {
 
 // 3. Runtime manifest for Node resolution (type=module matches the repo root;
 //    the CommonJS subdirectories carry their own package.json as in the repo).
+const pluginManifest = JSON.parse(fs.readFileSync(path.join(TEMPLATE, '.codex-plugin', 'plugin.json'), 'utf8'));
 const manifest = {
   name: PLUGIN_NAME,
-  version: '0.1.0',
+  version: pluginManifest.version,
   private: true,
   type: 'module',
   description: 'AI-HUB mobile bridge host for Codex desktop (reuses dsh-mobile-plugin).',
