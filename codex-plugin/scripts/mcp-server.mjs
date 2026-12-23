@@ -45,6 +45,13 @@ const TOOLS = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
+    name: 'codex_mobile_usage',
+    title: 'Check Codex quota and token usage',
+    description: 'Read the current Codex account rate-limit windows (5-hour and weekly used percent/reset time) and token usage summary from the local Codex app-server. Use when the user asks about Codex usage, quota or remaining limits.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
     name: 'codex_mobile_stop',
     title: 'Stop AI-HUB mobile bridge',
     description: 'Stop the local AI-HUB mobile bridge. Existing paired phones lose their connection until it is started again.',
@@ -69,8 +76,48 @@ function toolResult(value, isError = false) {
   };
 }
 
+function formatUsage(data) {
+  const lines = [];
+  const rl = data.rateLimits || {};
+  if (rl.planType) lines.push(`Codex 套餐：${rl.planType}`);
+  for (const [label, key] of [['当前窗口', 'primary'], ['较长周期窗口', 'secondary']]) {
+    const window = rl[key];
+    if (!window || !Number.isFinite(window.usedPercent)) continue;
+    let line = `${label}：已用 ${window.usedPercent}%`;
+    if (Number.isFinite(window.resetsAt)) {
+      const when = new Date(window.resetsAt < 1e12 ? window.resetsAt * 1000 : window.resetsAt);
+      if (!Number.isNaN(when.getTime())) line += `，重置时间 ${when.toLocaleString()}`;
+    }
+    lines.push(line);
+  }
+  if (rl.rateLimitReachedType) lines.push(`额度状态：${rl.rateLimitReachedType}`);
+  const summary = data.usage?.summary || {};
+  if (Number.isFinite(summary.lifetimeTokens)) lines.push(`累计 token：${summary.lifetimeTokens}`);
+  if (Number.isFinite(summary.currentStreakDays)) lines.push(`连续使用：${summary.currentStreakDays} 天`);
+  const buckets = Array.isArray(data.usage?.dailyUsageBuckets) ? data.usage.dailyUsageBuckets : [];
+  if (buckets.length) {
+    lines.push('最近每日 token：' + buckets.slice(-7).map((row) => `${row.startDate || '?'} ${row.tokens ?? '?'}`).join('；'));
+  }
+  if (data.errors?.length) lines.push(`部分数据暂不可用：${data.errors.join('；')}`);
+  if (!lines.length) lines.push('Codex 没有返回可展示的用量数据。');
+  return lines.join('\n');
+}
+
 async function callTool(name) {
   try {
+    if (name === 'codex_mobile_usage') {
+      const result = await ensureBridge();
+      const endpoint = `${new URL(result.status.url).origin}/codex-mobile/usage`;
+      const response = await fetch(endpoint, { signal: AbortSignal.timeout(15000) });
+      const text = await response.text();
+      let data;
+      try { data = JSON.parse(text); } catch { throw new Error(`用量接口返回非 JSON（HTTP ${response.status}）`); }
+      if (!response.ok || data.ok !== true) throw new Error(data.error || `用量接口失败（HTTP ${response.status}）`);
+      return {
+        content: [{ type: 'text', text: formatUsage(data) }],
+        structuredContent: data,
+      };
+    }
     if (name === 'codex_mobile_pairing_qr') {
       const result = await ensureBridge();
       const qr = await pairingQr(result.status);
@@ -148,7 +195,7 @@ async function handle(message) {
       protocolVersion: requested,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: SERVER_NAME, version: VERSION },
-      instructions: 'AI-HUB mobile bridge for Codex desktop. When the user asks to connect their phone or show a pairing QR, call codex_mobile_pairing_qr so the QR PNG appears inline in this conversation (or codex_mobile_open_pairing to open the loopback browser page instead).',
+      instructions: 'AI-HUB mobile bridge for Codex desktop. When the user asks to connect their phone or show a pairing QR, call codex_mobile_pairing_qr so the QR PNG appears inline in this conversation (or codex_mobile_open_pairing to open the loopback browser page instead). When the user asks about Codex usage, quota or remaining limits, call codex_mobile_usage.',
     });
     return;
   }

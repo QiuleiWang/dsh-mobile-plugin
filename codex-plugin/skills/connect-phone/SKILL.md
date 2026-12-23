@@ -19,10 +19,14 @@ names still end in `codex_mobile_open_pairing`, `codex_mobile_status`, etc.).
 3. The page is usually `http://127.0.0.1:51890/codex-mobile`. The bridge binds
    port `51890` on the LAN by default so the phone can reach it. Set
    `CODEX_MOBILE_PORT` before starting Codex to change the port.
-4. This is the beta Codex desktop bridge. It currently mirrors Codex threads in
+4. If the user asks about Codex usage, quota or remaining limits, call
+   `codex_mobile_usage` and summarize the returned rate-limit windows and token
+   usage. This is read from the current Codex account via app-server; it is not
+   the DSH usage ledger.
+5. This is the beta Codex desktop bridge. It currently mirrors Codex threads in
    the AI-HUB session list, reads saved dialogue, switches model, sends text
    messages, interrupts and renames threads. Relay / offline push, approval
    forwarding, image upload and DSH-only tools such as Git or schedules are not
    yet bridged. Do not claim those work.
-5. Never claim the phone is paired just because the bridge is running; pairing
+6. Never claim the phone is paired just because the bridge is running; pairing
    is completed only after the user scans the QR code with AI-HUB.

@@ -11,7 +11,7 @@ Codex 插件只能打包技能、MCP 服务器、hooks 和资源，不能直接�
 
 - `codex-plugin/.mcp.json`：启动一个很小的 stdio MCP 服务器 `codexMobile`，提供
   `codex_mobile_pairing_qr`（在对话里直接返回二维码 PNG）、`codex_mobile_open_pairing`
-  （打开本机浏览器配对页）、`codex_mobile_start`、`codex_mobile_status`、
+  （打开本机浏览器配对页）、`codex_mobile_usage`（查询 Codex 额度与 token 用量）、`codex_mobile_start`、`codex_mobile_status`、
   `codex_mobile_stop` 工具。
 - `codex-plugin/skills/connect-phone/SKILL.md`：告诉 Codex 在用户要求「手机连上 Codex」时调用配对工具。
 - `codex-plugin/hooks/hooks.json`：`SessionStart` 时后台执行 `ensure-bridge.mjs`，自动把桥接拉起来
@@ -91,6 +91,9 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
   `clientMessageId` 不重复发送。中断当前 turn、改名、分叉的网关方法已实现，但还没有做真实手机端到端验证。
 - 会话 SSE 流：复用原协议的加密帧；Codex 已保存的用户/最终助手消息通过 live-tail 轮询补齐
   （不是模型 token 级实时流）。
+- Codex 用量查询：MCP 工具 `codex_mobile_usage` 通过 app-server 的
+  `account/rateLimits/read` 和 `account/usage/read` 读取当前账号的额度窗口、重置时间、
+  累计 token 和最近每日 token。只在 Codex 对话里展示；AI-HUB 手机 App 的 DSH 用量页还没有改成 Codex 数据。
 
 还没有接通 / 明确不支持的：
 
@@ -98,6 +101,7 @@ Codex 调用 `codex_mobile_start`，或手动运行插件里的 `scripts/ensure-
 - **审批转发**：Codex 发来的命令/文件/权限请求当前会被 bridge 明确拒绝（decline），不会出现在手机上。
   需要让手机审批的回合会失败；请在电脑上处理审批，或等后续接入。
 - 图片/附件上传、图片生成、语音、工作区目录管理、Git/终端/定时任务等 DSH 专属功能。
+- AI-HUB 原生的用量/额度页面（它读的是 DSH 自己的统计账本，不是 Codex app-server）。
 - 已归档会话、子代理/隐藏/`ambient` 内部线程、其他账号/机器的会话、Codex Cloud 任务。
 - Codex Cloud / 官方手机远控的中继服务没有使用；不要把它和 OpenAI 官方远程连接混为一谈。
 

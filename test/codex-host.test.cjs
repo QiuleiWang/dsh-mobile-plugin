@@ -124,3 +124,34 @@ test('summaryOfThread: keeps the mobile-visible title fallback order', () => {
   assert.equal(summaryOfThread({ id: 'x', preview: ' preview ', cwd: 'C:/p' }).projections.values.title, 'preview');
   assert.equal(summaryOfThread({ id: 'x', cwd: 'C:/p' }).projections.values.title, 'p');
 });
+
+test('CodexGateway usage: reads quota windows and token summary without forwarding account ids', async () => {
+  const gateway = gatewayWith(async (method) => {
+    if (method === 'account/rateLimits/read') {
+      return {
+        accountId: 'private-account-id',
+        rateLimits: {
+          planType: 'plus',
+          primary: { usedPercent: 12, windowDurationMins: 300, resetsAt: 1798009999 },
+          secondary: { usedPercent: 4, windowDurationMins: 10080, resetsAt: 1798500000 },
+          credits: { hasCredits: false, unlimited: false },
+        },
+      };
+    }
+    if (method === 'account/usage/read') {
+      return {
+        summary: { lifetimeTokens: 12345, currentStreakDays: 3 },
+        dailyUsageBuckets: [{ startDate: '2026-12-22', tokens: 100 }, { startDate: '2026-12-23', tokens: 200 }],
+      };
+    }
+    throw new Error(`unexpected ${method}`);
+  });
+  const usage = await gateway.invoke({ namespace: 'codex', method: 'usage', args: {} });
+  assert.equal(usage.ok, true);
+  assert.equal(usage.rateLimits.planType, 'plus');
+  assert.equal(usage.rateLimits.primary.usedPercent, 12);
+  assert.equal(usage.rateLimits.secondary.usedPercent, 4);
+  assert.equal(usage.usage.summary.lifetimeTokens, 12345);
+  assert.equal(usage.usage.dailyUsageBuckets.length, 2);
+  assert.equal(JSON.stringify(usage).includes('private-account-id'), false);
+});
